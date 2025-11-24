@@ -12,7 +12,7 @@ $platforms = $conn->query("SELECT * FROM Platform ORDER BY name");
 $genres = $conn->query("SELECT * FROM Genre ORDER BY name");
 
 // Build base query
-$query = "
+$sql = "
     SELECT g.*, p.name as platform_name, gr.name as genre_name,
            AVG(r.rating) as avg_rating
     FROM Game g
@@ -22,30 +22,42 @@ $query = "
     WHERE 1=1
 ";
 
+$types = "";
+$params = [];
+
 if ($platform) {
-    $query .= " AND g.platform_id = " . (int)$platform;
+    $sql .= " AND g.platform_id = ?";
+    $types .= "i";
+    $params[] = &$platform;
 }
 if ($genre) {
-    $query .= " AND g.genre_id = " . (int)$genre;
+    $sql .= " AND g.genre_id = ?";
+    $types .= "i";
+    $params[] = &$genre;
 }
 
-$query .= " GROUP BY g.game_id";
+$sql .= " GROUP BY g.game_id";
 
 switch ($sort) {
     case 'price_asc':
-        $query .= " ORDER BY g.price ASC";
+        $sql .= " ORDER BY g.price ASC";
         break;
     case 'price_desc':
-        $query .= " ORDER BY g.price DESC";
+        $sql .= " ORDER BY g.price DESC";
         break;
     case 'rating':
-        $query .= " ORDER BY avg_rating DESC";
+        $sql .= " ORDER BY avg_rating DESC";
         break;
     default:
-        $query .= " ORDER BY g.release_date DESC";
+        $sql .= " ORDER BY g.release_date DESC";
 }
 
-$games = $conn->query($query);
+$stmt = $conn->prepare($sql);
+if (!empty($params)) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$games = $stmt->get_result();
 ?>
 
 <!DOCTYPE html>
